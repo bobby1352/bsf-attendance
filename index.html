@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>BSF Attendance — Standalone (Email Field)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#0b0f0e; --card:#121614; --muted:#96a19a; --line:#1e2421;
+      --accent:#D7DE27; --danger:#d9534f; --warn:#f0ad4e; --ok:#5cb85c;
+      --fs-body: clamp(14px, 1.15vw, 16px);
+      --side: 240px;
+    }
+    *{ box-sizing:border-box }
+    html,body{ margin:0; height:100%; background:var(--bg); color:#e7efe8; font-family:Inter,system-ui,Segoe UI,Roboto,Arial,sans-serif; font-size:var(--fs-body) }
+    a{ color:var(--accent); text-decoration:none }
+    .app{ max-width:1200px; margin:18px auto; padding:0 12px; }
+    .layout{ display:grid; grid-template-columns: var(--side) 1fr; gap:12px; }
+    .sidebar{ background:#0f1311; border:1px solid var(--line); border-radius:16px; padding:10px; position:relative; }
+    .sidebar .brand{ display:flex; align-items:center; gap:10px; padding:8px 8px 12px 8px; }
+    .logo{ width:34px; height:34px; border-radius:10px; background:linear-gradient(135deg, var(--accent), #00282B); display:grid; place-items:center; font-weight:800; color:#0b0f0e; }
+    .title{ font-weight:700; font-size:15px; }
+    .collapse-btn{ position:absolute; top:10px; right:10px; background:#1a201d; border:1px solid var(--line); border-radius:10px; padding:6px 8px; cursor:pointer }
+    .nav{ display:grid; gap:6px; margin-top:6px }
+    .nav button{ display:flex; gap:8px; align-items:center; width:100%; background:transparent; border:1px solid transparent; color:#e7efe8; border-radius:10px; padding:10px; text-align:left; cursor:pointer }
+    .nav button.active{ background:#16201c; border-color:#2a3a33 }
+    .icon{ width:20px; text-align:center; opacity:.9 }
+    .content{ min-width:0 }
+    .card{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; }
+
+    /* Collapsed */
+    .collapsed{ --side: 64px; }
+    .collapsed .title, .collapsed .subtitle, .collapsed .txt{ display:none; }
+    .collapsed .sidebar .brand{ justify-content:center }
+    .collapsed .collapse-btn{ right:8px }
+
+    /* Mobile drawer */
+    @media (max-width: 780px){
+      .app{ padding:0 }
+      .layout{ grid-template-columns: 1fr; }
+      .sidebar{ position:fixed; z-index:10; left:12px; right:12px; top:12px; transform: translateY(-120%); transition:.25s transform; }
+      .drawer-open .sidebar{ transform: translateY(0%); }
+      .drawer-toggle{ position:sticky; top:12px; z-index:9; margin:0 0 8px 0; }
+      .drawer-toggle button{ background:#0f1311; border:1px solid var(--line); border-radius:10px; padding:8px 10px; color:#e7efe8 }
+    }
+
+    /* Shared UI */
+    header{ display:flex; gap:16px; align-items:center; justify-content:space-between; margin-bottom:16px; flex-wrap:wrap }
+    .toolbar{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; flex:1; justify-content:flex-end }
+    .controls{ display:flex; gap:8px; flex-wrap:wrap; align-items:center }
+    input[type="text"], input[type="date"], select, textarea{
+      background:#0f1311; border:1px solid var(--line); color:#e7efe8; border-radius:10px; padding:10px 12px; outline:none; min-width:0;
+    }
+    textarea{ width:100%; min-height:120px; }
+    input[type="file"]{ color:#e7efe8 }
+    button{ background:#1a201d; border:1px solid var(--line); color:#e7efe8; border-radius:12px; padding:10px 14px; cursor:pointer; font-weight:600; transition:.2s; min-height:40px; }
+    button:hover{ transform:translateY(-1px); border-color:#2c3531 }
+    .primary{ background:linear-gradient(135deg, var(--accent), #00282B); color:#0b0f0e; border-color:transparent }
+    .danger{ background:#2b1311; border-color:#5a201d; color:#ffb2ad }
+    .ok{ background:#102715; border-color:#284a2f; color:#c7f3cc }
+    .warn{ background:#2e2310; border-color:#56431b; color:#ffe6ab }
+    .muted{ color:#96a19a }
+    .spacer{ flex:1 }
+    .help{ font-size:12px; color:#9aa59f }
+
+    .table-wrap{ border:1px solid var(--line); border-radius:16px; overflow:hidden; }
+    .table-scroll{ max-height: 420px; overflow:auto; }
+    table{ width:100%; border-collapse:collapse; }
+    th, td{ border-bottom:1px dashed #212823; padding:10px 8px; text-align:left; font-size:14px; }
+    th{ color:#aab4ae; font-weight:600; position:sticky; top:0; background:var(--card); }
+    .row-actions{ display:flex; gap:8px; flex-wrap:wrap }
+
+    /* Responsive table -> cards */
+    table.responsive thead{ display:table-header-group; }
+    @media (max-width:720px){
+      .toolbar{ justify-content:flex-start }
+      .controls > *{ flex:1 1 140px }
+      .table-wrap{ border:none; }
+      table.responsive thead{ display:none; }
+      table.responsive, table.responsive tbody, table.responsive tr, table.responsive td{ display:block; width:100%; }
+      table.responsive tr{ margin-bottom:12px; border:1px solid var(--line); border-radius:12px; padding:8px; background:#0f1311; }
+      table.responsive td{ border:0; padding:8px 6px; }
+      table.responsive td[data-label]{ display:grid; grid-template-columns: 120px 1fr; gap:8px; align-items:center; }
+      table.responsive td[data-label]::before{ content: attr(data-label); color:#96a19a; font-weight:600; }
+      .row-actions{ justify-content:flex-end }
+    }
+
+    .badge{ display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px; font-size:12px; border:1px solid var(--line); background:#0f1311 }
+    .status-P{ background:#0f2214; color:#bff5c5; border-color:#284a2f }
+    .status-A{ background:#2b1311; color:#ffb2ad; border-color:#5a201d }
+    .status-E{ background:#26200f; color:#ffe7aa; border-color:#56431b }
+
+    footer{ margin:18px 0 8px; color:#9aa59f; font-size:12px; text-align:center }
+  </style>
+</head>
+<body>
+  <div id="app" class="app"></div>
+
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    const fmtDate = (dStr)=>{ const d = new Date(dStr + "T00:00:00"); return d.toLocaleDateString(undefined,{ weekday:'short', day:'2-digit', month:'short', year:'numeric'}); };
+    const todayISO = () => new Date().toISOString().slice(0,10);
+    const uid = () => Math.random().toString(36).slice(2,10);
+    const ls = { get(key, fallback){ try{ const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback; } catch{ return fallback; } }, set(key, value){ localStorage.setItem(key, JSON.stringify(value)); } };
+
+    // Keys
+    const MEMBERS_KEY = "att_employees";
+    const ATTEND_KEY = "att_records";  // date -> map of id -> status
+    const SESSIONS_KEY = "att_sessions"; // [{id,date,cancelled:false, note?:string}]
+    const UI_SIDEBAR = "ui_sidebar_collapsed";
+
+    function useMembers(){ const [members, setMembers] = useState(()=>ls.get(MEMBERS_KEY, [])); useEffect(()=>ls.set(MEMBERS_KEY, members), [members]); return [members, setMembers]; }
+    function useAttendance(){ const [records, setRecords] = useState(()=>ls.get(ATTEND_KEY, {})); useEffect(()=>ls.set(ATTEND_KEY, records), [records]); return [records, setRecords]; }
+    function useSessions(){ const [sessions, setSessions] = useState(()=>ls.get(SESSIONS_KEY, [])); useEffect(()=>ls.set(SESSIONS_KEY, sessions), [sessions]); return [sessions, setSessions]; }
+
+    function nextWeekday(fromISO, weekday=4){ const d = new Date(fromISO + "T00:00:00"); const delta = (weekday - d.getDay() + 7) % 7 || 7; d.setDate(d.getDate() + delta); return d.toISOString().slice(0,10); }
+    function generateWeekly(startISO, count=12, weekday=4){
+      const arr = []; let d = startISO;
+      for(let i=0;i<count;i++){ if(i===0){ d = nextWeekday(startISO, weekday); } else { const tmp = new Date(d + "T00:00:00"); tmp.setDate(tmp.getDate() + 7); d = tmp.toISOString().slice(0,10); } arr.push({ id: uid(), date: d, cancelled:false, note:"" }); }
+      return arr;
+    }
+
+    function KPIs({members, dayMap}){
+      const totals = useMemo(()=>{ const values = Object.values(dayMap || {}); const count = (s)=> values.filter(v=>v===s).length; return { total: members.length, marked: values.length, P: count('P'), A: count('A'), E: count('E') }; }, [members, dayMap]);
+      return (
+        <div className="grid" style={{display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:10}}>
+          <div className="card"><div className="muted">Members</div><div style={{fontWeight:700, fontSize:22, marginTop:6}}>{totals.total}</div></div>
+          <div className="card"><div className="muted">Marked</div><div style={{fontWeight:700, fontSize:22, marginTop:6}}>{totals.marked}</div></div>
+          <div className="card"><div className="muted">Present</div><div style={{fontWeight:700, fontSize:22, marginTop:6}}>{totals.P}</div></div>
+          <div className="card"><div className="muted">Absent</div><div style={{fontWeight:700, fontSize:22, marginTop:6}}>{totals.A}</div></div>
+        </div>
+      );
+    }
+
+    function ImportExport({members, setMembers, day, dayMap, setRecords}){
+      const onExportMembers = () => { const rows = [["id","name","email","phone"], ...members.map(e=>[e.id,e.name,e.dept,e.email])];
+        const csv = rows.map(r => r.map(v => `"${(v??"").toString().replace(/"/g,'""')}"`).join(",")).join("\\n");
+        const blob = new Blob([csv], {type:"text/csv;charset=utf-8;"}); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "members.csv"; a.click(); URL.revokeObjectURL(url); };
+      const onImportMembers = (file) => {
+        if(!file) return; const reader = new FileReader();
+        reader.onload = () => { const text = reader.result; const lines = text.split(/\\r?\\n/).filter(Boolean);
+          if(lines.length === 0) return; const header = lines[0].split(",").map(s=>s.trim().replace(/^"|"$/g,''));
+          const idx = { name: header.findIndex(h=>/name/i.test(h)), email: header.findIndex(h=>/email|e-mail/i.test(h)), phone: header.findIndex(h=>/phone|mobile/i.test(h)) };
+          const newMembers = []; for(let i=1;i<lines.length;i++){ const cols = lines[i].split(",").map(s=>s.trim().replace(/^"|"$/g,''));
+            const name = idx.name>=0? cols[idx.name] : cols[0]; if(!name) continue;
+            const email = idx.email>=0? cols[idx.email] : (cols[1]||"");
+            const phone = idx.phone>=0? cols[idx.phone] : (cols[2]||"");
+            newMembers.push({ id: uid(), name, dept: email, email: phone });
+          }
+          if(newMembers.length){ setMembers(prev => [...prev, ...newMembers]); alert(`Imported ${newMembers.length} members`); } else { alert("No rows found to import"); }
+        }; reader.readAsText(file);
+      };
+      const onExportDayCSV = () => { const rows = [["date","member_id","name","email","phone","status"]]; const map = dayMap || {}; for(const e of members){ rows.push([day, e.id, e.name, e.dept, e.email, map[e.id] || ""]); }
+        const csv = rows.map(r => r.map(v => `"${(v??"").toString().replace(/"/g,'""')}"`).join(",")).join("\\n");
+        const blob = new Blob([csv], {type:"text/csv;charset=utf-8;"}); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `attendance_${day}.csv`; a.click(); URL.revokeObjectURL(url); };
+      const onClearDay = () => { if(!confirm(`Clear attendance for ${day}?`)) return; setRecords(prev => { const next = {...prev}; delete next[day]; return next; }); };
+      return (
+        <div className="card">
+          <div className="controls">
+            <label className="muted">Members CSV: </label>
+            <label className="primary" style={{display:'inline-flex', alignItems:'center', gap:8, padding:'8px 12px', borderRadius:10}}>
+              Import
+              <input type="file" style={{display:"none"}} onChange={e=>onImportMembers(e.target.files[0])} accept=".csv,text/csv"/>
+            </label>
+            <button onClick={onExportMembers}>Export</button>
+            <div className="spacer"></div>
+            <button className="ok" onClick={onExportDayCSV}>Export Day CSV</button>
+            <button className="danger" onClick={onClearDay}>Clear Day</button>
+          </div>
+          <p className="help" style={{marginTop:8}}>CSV columns: <code>name,email,phone</code>. (Internally, email replaces the old Group field.)</p>
+        </div>
+      );
+    }
+
+    /* Pages */
+    function AttendancePage({members, records, setRecords, sessions, setSessions}){
+      const active = [...sessions].filter(s=>!s.cancelled).sort((a,b)=>a.date.localeCompare(b.date));
+      const [selectedDate, setSelectedDate] = React.useState(active.length ? active[0].date : "");
+      useEffect(()=>{ if(!selectedDate && active.length) setSelectedDate(active[0].date); }, [sessions]);
+      const dayMap = records[selectedDate] || {};
+      const setStatus = (id, status) => setRecords(prev => ({ ...prev, [selectedDate]: { ...(prev[selectedDate]||{}), [id]: status } }));
+      const [q, setQ] = useState("");
+      const filtered = useMemo(()=>{ const qq = q.trim().toLowerCase(); return members.filter(e => (!qq || [e.name,e.dept,e.email].some(v=>(v||"").toLowerCase().includes(qq)))); }, [members,q]);
+      return (
+        <div className="page-attendance">
+          <div className="card">
+            <header>
+              <div className="muted">Select session</div>
+              <div className="toolbar">
+                <select value={selectedDate} onChange={e=>setSelectedDate(e.target.value)}>
+                  {active.map(s=> <option key={s.date} value={s.date}>{fmtDate(s.date)}</option>)}
+                </select>
+              </div>
+            </header>
+            <div className="controls" style={{marginBottom:8}}>
+              <input type="text" placeholder="Search name, email or phone..." value={q} onChange={e=>setQ(e.target.value)} />
+            </div>
+            <KPIs members={members} dayMap={dayMap} />
+          </div>
+          <div className="card" style={{marginTop:10}}>
+            <div className="table-wrap">
+              <div className="table-scroll">
+                <table className="responsive">
+                  <thead><tr><th>#</th><th>Name</th><th>Email</th><th>Phone</th><th>Status</th><th>Mark</th></tr></thead>
+                  <tbody>
+                    {filtered.map((e, idx)=>{
+                      const st = dayMap[e.id] || "";
+                      return (
+                        <tr key={e.id}>
+                          <td data-label="#">{idx+1}</td>
+                          <td data-label="Name">{e.name}</td>
+                          <td data-label="Email">{e.dept}</td>
+                          <td data-label="Phone">{e.email}</td>
+                          <td data-label="Status">{st ? <span className={"badge status-"+st}>{st==="P"?"Present":st==="A"?"Absent":"Excused"}</span> : <span className="muted">—</span>}</td>
+                          <td data-label="Mark">
+                            <div className="controls">
+                              {["P","A","E"].map(s => <button key={s} className={st===s?"ok":""} onClick={()=>setStatus(e.id,s)}>{s}</button>)}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <ImportExport members={members} setMembers={()=>{}} day={selectedDate} dayMap={dayMap} setRecords={setRecords} />
+        </div>
+      );
+    }
+
+    function AttendeesPage({members, setMembers}){
+      const [name, setName] = useState(""); const [email, setEmail] = useState(""); const [phone, setPhone] = useState("");
+      const addOne = () => { if(!name.trim()) return alert("Name required"); setMembers(prev=>[...prev, {id:uid(), name: name.trim(), dept: email.trim(), email: phone.trim()}]); setName(""); setEmail(""); setPhone(""); };
+      const [bulk, setBulk] = useState("");
+      const parseBulk = () => {
+        const lines = bulk.split(/\\r?\\n/).map(l=>l.trim()).filter(Boolean);
+        if(!lines.length) return alert("Paste some lines first.");
+        const rows = lines.map(l=> l.split(/[\\t,]+/).map(s=>s.trim()));
+        const toAdd = rows.map(cols => ({ id: uid(), name: cols[0]||"", dept: cols[1]||"", email: cols[2]||"" })).filter(r=>r.name);
+        if(!toAdd.length) return alert("No names found.");
+        setMembers(prev => [...prev, ...toAdd]);
+        setBulk("");
+        alert(`Added ${toAdd.length} members`);
+      };
+      const editField = (id, key, value) => setMembers(prev => prev.map(e => e.id===id ? {...e, [key]: value} : e));
+      const remove = (id) => { if(!confirm("Remove this member?")) return; setMembers(prev => prev.filter(e => e.id!==id)); };
+      const filtered = members;
+      return (
+        <div className="page-attendees">
+          <div className="card">
+            <h3 style={{margin:'0 0 8px'}}>Quick add</h3>
+            <div className="controls" style={{marginBottom:10}}>
+              <input type="text" placeholder="Name *" value={name} onChange={e=>setName(e.target.value)} />
+              <input type="text" placeholder="Email ID" value={email} onChange={e=>setEmail(e.target.value)} />
+              <input type="text" placeholder="Phone" value={phone} onChange={e=>setPhone(e.target.value)} />
+              <button className="primary" onClick={addOne}>Add</button>
+            </div>
+            <h3 style={{margin:'12px 0 8px'}}>Bulk add (paste rows)</h3>
+            <p className="muted" style={{margin:'0 0 8px'}}>Format: <code>Name</code> or <code>Name, Email, Phone</code> (commas or tabs)</p>
+            <textarea placeholder="e.g.
+John Mathew, john@example.com, 98765 43210
+Rachel D, rachel@example.com, 98xxxxxx" value={bulk} onChange={e=>setBulk(e.target.value)} />
+            <div className="controls" style={{marginTop:8}}>
+              <button className="ok" onClick={parseBulk}>Add All</button>
+              <div className="spacer" />
+              <span className="muted">Tip: You can import/export CSV from the Attendance page too.</span>
+            </div>
+          </div>
+
+          <div className="card" style={{marginTop:12}}>
+            <h3 style={{margin:'0 0 8px'}}>Members</h3>
+            <div className="table-wrap">
+              <div className="table-scroll">
+                <table className="responsive">
+                  <thead><tr><th>#</th><th>Name</th><th>Email</th><th>Phone</th><th>Actions</th></tr></thead>
+                  <tbody>
+                    {filtered.map((e, idx)=>(
+                      <tr key={e.id}>
+                        <td data-label="#">{idx+1}</td>
+                        <td data-label="Name"><input type="text" value={e.name} onChange={ev=>editField(e.id,"name", ev.target.value)} /></td>
+                        <td data-label="Email"><input type="text" value={e.dept} onChange={ev=>editField(e.id,"dept", ev.target.value)} /></td>
+                        <td data-label="Phone"><input type="text" value={e.email} onChange={ev=>editField(e.id,"email", ev.target.value)} /></td>
+                        <td data-label="Actions"><div className="row-actions"><button className="danger" onClick={()=>remove(e.id)}>Delete</button></div></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function SchedulePage({sessions, setSessions, records, setRecords}){
+      const [weekday, setWeekday] = useState(4); const [count, setCount] = useState(12); const [adhoc, setAdhoc] = useState("");
+      const upcoming = [...sessions].sort((a,b)=>a.date.localeCompare(b.date));
+      const gen = () => { const start = todayISO(); const newOnes = generateWeekly(start, Math.max(1, Math.min(52, Number(count)||12)), Number(weekday));
+        const dates = new Set(sessions.map(s=>s.date)); const merged = [...sessions]; for(const s of newOnes){ if(!dates.has(s.date)) merged.push(s); }
+        merged.sort((a,b)=>a.date.localeCompare(b.date)); setSessions(merged);
+      };
+      const addAdhoc = () => { if(!adhoc) return; if(sessions.some(s=>s.date===adhoc)){ alert("Session already exists on this date."); return; }
+        const next = [...sessions, {id:uid(), date:adhoc, cancelled:false, note:"Ad-hoc"}].sort((a,b)=>a.date.localeCompare(b.date)); setSessions(next); setAdhoc(""); };
+      const cancel = (date) => { const next = sessions.map(s=> s.date===date ? {...s, cancelled:!s.cancelled} : s); setSessions(next); };
+      const reschedule = (date, newDate) => { if(!newDate || date===newDate) return; if(sessions.some(s=>s.date===newDate)){ alert("Another session already exists on the new date."); return; }
+        setRecords(prev => { const next = {...prev}; if(prev[date] && !prev[newDate]){ next[newDate] = prev[date]; delete next[date]; }
+          else if(prev[date] && prev[newDate]){ next[newDate] = {...prev[date], ...prev[newDate]}; delete next[date]; } return next; });
+        const next = sessions.map(s=> s.date===date ? {...s, date:newDate, note:"Rescheduled"} : s).sort((a,b)=>a.date.localeCompare(b.date)); setSessions(next);
+      };
+      return (
+        <div className="page-schedule">
+          <div className="card">
+            <h3 style={{margin:'0 0 8px'}}>Generate weekly sessions</h3>
+            <div className="controls" style={{marginBottom:10}}>
+              <label>Weekday:
+                <select value={weekday} onChange={e=>setWeekday(Number(e.target.value))} style={{marginLeft:8}}>
+                  {Object.entries({0:'Sun',1:'Mon',2:'Tue',3:'Wed',4:'Thu',5:'Fri',6:'Sat'}).map(([v,l])=>(<option key={v} value={v}>{l}</option>))}
+                </select>
+              </label>
+              <input type="number" min="1" max="52" value={count} onChange={e=>setCount(e.target.value)} style={{width:100}}/>
+              <button className="primary" onClick={gen}>Generate Upcoming</button>
+            </div>
+            <h3 style={{margin:'8px 0'}}>Ad-hoc session</h3>
+            <div className="controls" style={{marginBottom:10}}>
+              <input type="date" value={adhoc} onChange={e=>setAdhoc(e.target.value)} />
+              <button onClick={addAdhoc}>Add Ad-hoc</button>
+            </div>
+          </div>
+
+          <div className="card" style={{marginTop:12}}>
+            <h3 style={{margin:'0 0 8px'}}>Sessions</h3>
+            <div className="sessions" style={{display:'grid', gap:8}}>
+              {upcoming.length===0 && <div className="muted">No sessions yet.</div>}
+              {upcoming.map(s => (
+                <div key={s.id} className={"session-row"} style={{display:'flex', gap:8, alignItems:'center', border:'1px dashed #2a332e', borderRadius:12, padding:'8px 10px', background:'#0f1311'}}>
+                  <div className="date" style={{fontWeight:600}}>{fmtDate(s.date)}</div>
+                  {s.note && <span className="tag" style={{fontSize:11, padding:'4px 8px', border:'1px solid #2a332e', borderRadius:999, color:'#c9d3cd'}}>{s.note}</span>}
+                  <div className="spacer"></div>
+                  <button className={s.cancelled?"ok":"warn"} onClick={()=>cancel(s.date)}>{s.cancelled?"Reinstate":"Cancel"}</button>
+                  <input type="date" value={s.date} onChange={e=>reschedule(s.date, e.target.value)} title="Reschedule this session"/>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function App(){
+      const [members, setMembers] = useMembers();
+      const [records, setRecords] = useAttendance();
+      const [sessions, setSessions] = useSessions();
+
+      useEffect(()=>{ if(sessions.length===0){ setSessions(generateWeekly(todayISO(), 12, 4)); } }, []);
+
+      const [page, setPage] = useState('attendance');
+      const [collapsed, setCollapsed] = useState(()=> !!ls.get(UI_SIDEBAR, false));
+      useEffect(()=> ls.set(UI_SIDEBAR, collapsed), [collapsed]);
+      const [drawerOpen, setDrawerOpen] = useState(false);
+
+      useEffect(()=>{
+        const root = document.getElementById("app");
+        if(!root) return;
+        const handler = () => { root.classList.toggle("drawer-open", drawerOpen); root.classList.toggle("collapsed", collapsed); };
+        handler();
+      }, [drawerOpen, collapsed]);
+
+      return (
+        <div className="layout">
+          <aside className="sidebar">
+            <div className="brand">
+              <div className="logo">BS</div>
+              <div className="title">BSF Attendance</div>
+            </div>
+            <button className="collapse-btn" onClick={()=>setCollapsed(v=>!v)} title="Collapse/Expand">{collapsed?">":"<"}</button>
+            <nav className="nav">
+              <button className={page==='attendance'?'active':''} onClick={()=>setPage('attendance')}><span className="icon">📆</span><span className="txt">Attendance</span></button>
+              <button className={page==='attendees'?'active':''} onClick={()=>setPage('attendees')}><span className="icon">👥</span><span className="txt">Attendees</span></button>
+              <button className={page==='schedule'?'active':''} onClick={()=>setPage('schedule')}><span className="icon">🗓️</span><span className="txt">Schedule</span></button>
+            </nav>
+          </aside>
+          <main className="content">
+            {page==='attendance' && <AttendancePage members={members} records={records} setRecords={setRecords} sessions={sessions} setSessions={setSessions} />}
+            {page==='attendees' && <AttendeesPage members={members} setMembers={setMembers} />}
+            {page==='schedule' && <SchedulePage sessions={sessions} setSessions={setSessions} records={records} setRecords={setRecords} />}
+          </main>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('app'));
+    root.render(<App />);
+  </script>
+
+  <footer>
+    Standalone React + HTML • Weekly Thursdays by default • Email + Phone per person • Fully responsive
+  </footer>
+</body>
+</html>
